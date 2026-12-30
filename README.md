@@ -8,20 +8,40 @@ MicPilot 是一款 macOS 菜单栏应用。它让默认蓝牙麦克风保持激�
 
 MicPilot is a macOS menu bar app that keeps the default Bluetooth microphone active to reduce the wait after you press the dictation button. It works alongside apps with voice input, such as Codex.
 
-## 安装与启动 · Build and launch
+## 手动安装 · Manual installation
 
-1. 在 Mac 上安装 Xcode 命令行工具，解压源码，在终端中进入包含 `build.sh` 的目录。  
-   Install Xcode Command Line Tools on your Mac, extract the source archive, and open the folder containing `build.sh` in Terminal.
-2. 如果已有 MicPilot 在运行，先从菜单栏退出。然后运行以下命令。  
-   If MicPilot is already running, quit it from the menu bar first. Then run the following commands.
+MicPilot 可独立运行，无需安装 Mic KeepWarm 或 Homebrew。编译需要 macOS 和 Xcode 命令行工具。
+
+MicPilot runs independently of Mic KeepWarm and Homebrew. Building it requires macOS and Xcode Command Line Tools.
+
+### 1. 准备编译工具 · Prerequisites
+
+如果尚未安装命令行工具，在终端执行以下命令，按提示完成安装后再继续。已安装可跳过。
+
+If you do not have the command line tools, run this command in Terminal and finish the installation before continuing. Otherwise, skip this step.
 
 ```sh
+xcode-select --install
+```
+
+### 2. 下载、编译并启动 · Download, build and launch
+
+首次安装时，在终端中运行以下命令。如果已下载 ZIP，请先解压并进入包含 `build.sh` 的目录，只运行最后两行。若已有 MicPilot 在运行，先从菜单栏退出。
+
+For a fresh install, run these commands in Terminal. If you downloaded the ZIP, extract it, open the directory containing `build.sh` in Terminal, and run only the last two lines. Quit any running copy of MicPilot from the menu bar first.
+
+```sh
+git clone https://github.com/ZhiyuDear/MicPilot.git
+cd MicPilot
 bash build.sh
 open MicPilot.app
 ```
 
-3. 首次启动时允许 MicPilot 使用麦克风。在「系统设置 → 声音 → 输入」中选择蓝牙耳机，然后关闭设置窗口。  
-   Allow microphone access when prompted. In **System Settings → Sound → Input**, select your Bluetooth headset, then close System Settings.
+### 3. 允许麦克风访问 · Allow microphone access
+
+首次启动时允许 MicPilot 使用麦克风。在「系统设置 → 声音 → 输入」中选择蓝牙耳机，然后关闭设置窗口。
+
+Allow microphone access when prompted. In **System Settings → Sound → Input**, select your Bluetooth headset, then close System Settings.
 
 启动后可以关闭终端。公开版构建脚本不会添加登录项。若要登录时自动启动，请将生成的 `MicPilot.app` 移至「应用程序」，再手动添加到 macOS 登录项。
 
