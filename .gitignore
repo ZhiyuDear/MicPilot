@@ -6,3 +6,8 @@
 !/README.md
 !/THIRD-PARTY-LICENSE.txt
 !/LICENSE
+
+!/Assets/
+/Assets/*
+!/Assets/MicPilot.svg
+!/Assets/MicPilot.icns

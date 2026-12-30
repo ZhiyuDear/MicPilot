@@ -1,3 +1,5 @@
+<p align="center"><img src="Assets/MicPilot.svg" width="144" alt="MicPilot"></p>
+
 # MicPilot 1.1
 
 **让蓝牙耳机随时准备好听写，播放音乐时自动释放麦克风。**
