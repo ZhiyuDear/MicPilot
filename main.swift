@@ -35,7 +35,7 @@ struct Input {
         guard !uid.isEmpty, transport == kAudioDeviceTransportTypeBluetooth ||
                 transport == kAudioDeviceTransportTypeBluetoothLE else { return nil }
         self.uid = uid
-        self.name = name.isEmpty ? "蓝牙麦克风" : name
+        self.name = name
     }
     static func current() -> Input? {
         guard let id = prop(system,kAudioHardwarePropertyDefaultInputDevice).first, id != 0,
@@ -52,6 +52,15 @@ struct Gate {
         if quiet>=12 {on=false}
     }
 }
+enum Language {
+    static func chinese(_ preferred: String) -> Bool {
+        preferred.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first == "zh"
+    }
+    static var useChinese: Bool {
+        chinese(Locale.preferredLanguages.first ?? "en")
+    }
+}
+func tr(_ zh:String, _ en:String)->String { Language.useChinese ? zh : en }
 if CommandLine.arguments.contains("--test"){
     var g=Gate()
     for _ in 0..<2 {g.step(true)}
@@ -65,7 +74,9 @@ if CommandLine.arguments.contains("--test"){
     precondition(Input(kAudioDeviceTransportTypeUSB,"usb","AirPods") == nil)
     precondition(Input(kAudioDeviceTransportTypeBuiltIn,"int","Internal") == nil)
     precondition(Input(kAudioDeviceTransportTypeBluetooth,"","Unknown") == nil)
-    print("Gate and input checks OK")
+    for tag in ["zh-Hans-CN","zh-Hant-TW","zh-SG","zh"] { precondition(Language.chinese(tag)) }
+    for tag in ["en-SG","en-US","fr-FR",""] { precondition(!Language.chinese(tag)) }
+    print("Gate, input and language tests passed",tr("中文","English"))
     exit(0)
 }
 final class Keeper:NSObject,AVCaptureAudioDataOutputSampleBufferDelegate {
@@ -106,7 +117,7 @@ final class Keeper:NSObject,AVCaptureAudioDataOutputSampleBufferDelegate {
             session=s; uid=target; last=0; start=t
             s.startRunning()
         }
-        if last>0 && t-last<2 {update("语音就绪 · \(input.name)","mic.fill")}
+        if last>0 && t-last<2 {update("语音就绪 · "+input.name,"mic.fill")}
         else {update("正在连接麦克风…","mic")}
     }
     func update(_ text:String,_ symbol:String){
@@ -121,23 +132,41 @@ final class Controller:NSObject,NSApplicationDelegate {
     let keeper=Keeper()
     var gate=Gate(), paused=false
     var timer:Timer?
+    var rawStatus = ("正在检测…","mic")
     func applicationDidFinishLaunching(_ n:Notification){
         item=NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
-        let m=NSMenu()
-        m.addItem(info)
-        m.addItem(withTitle:"自动跟随系统默认蓝牙输入",action:nil,keyEquivalent:"")
-        m.addItem(.separator())
-        for (name,fn) in [("暂停保活",#selector(toggle(_:))),("麦克风权限…",#selector(settings)),("退出 MicPilot",#selector(quit))] {
-            m.addItem(withTitle:name,action:fn,keyEquivalent:"").target=self
-        }
-        item.menu=m
-        show("正在检测…","mic")
+        rebuildMenu()
+        NotificationCenter.default.addObserver(self, selector:#selector(localeChanged), name:NSLocale.currentLocaleDidChangeNotification, object:nil)
         if AVCaptureDevice.authorizationStatus(for:.audio) == .notDetermined {
             AVCaptureDevice.requestAccess(for:.audio){_ in }
         }
         timer=Timer(timeInterval:0.5,repeats:true){[weak self] _ in self?.tick()}
         RunLoop.main.add(timer!,forMode:.common)
         tick()
+    }
+    @objc func localeChanged(){
+        DispatchQueue.main.async { self.rebuildMenu() }
+    }
+    func rebuildMenu(){
+        let m=NSMenu()
+        if let path=Bundle.main.path(forResource:"MicPilot",ofType:"icns"), let logo=NSImage(contentsOfFile:path) {
+            logo.size=NSSize(width:22,height:22)
+            logo.isTemplate=false
+            item.button?.image=logo
+            let header=NSMenuItem(title:"MicPilot",action:nil,keyEquivalent:"")
+            header.image=logo
+            m.addItem(header)
+            m.addItem(.separator())
+        }
+        info.menu?.removeItem(info)
+        m.addItem(info)
+        m.addItem(withTitle:tr("自动跟随系统默认蓝牙输入","Follows the default Bluetooth input"),action:nil,keyEquivalent:"")
+        m.addItem(.separator())
+        for (name,fn) in [(paused ? "恢复自动保活" : "暂停保活",#selector(toggle(_:))),("麦克风权限…",#selector(settings)),("退出 MicPilot",#selector(quit))] {
+            m.addItem(withTitle:localized(name),action:fn,keyEquivalent:"").target=self
+        }
+        item.menu=m
+        show(rawStatus.0,rawStatus.1)
     }
     func tick(){
         let permit=AVCaptureDevice.authorizationStatus(for:.audio) == .authorized
@@ -149,14 +178,40 @@ final class Controller:NSObject,NSApplicationDelegate {
             keeper.apply(idle.isEmpty ? id:nil,idle)
         }
     }
-    func show(_ text:String,_ symbol:String){
+    func localized(_ key:String)->String {
+        let prefix="语音就绪 · "
+        if key.hasPrefix(prefix) {
+            let device=String(key.dropFirst(prefix.count))
+            return tr("语音就绪","Voice ready")+" · "+(device.isEmpty ? tr("蓝牙麦克风","Bluetooth microphone") : device)
+        }
+        if Language.useChinese {return key}
+        return [
+            "正在检测…":"Checking audio…",
+            "等待耳机音频连接":"Waiting for headset audio",
+            "无法连接输入":"Cannot connect to microphone",
+            "音频初始化失败":"Audio setup failed",
+            "正在连接麦克风…":"Connecting to microphone…",
+            "保活已暂停":"Keep-alive paused",
+            "等待麦克风授权":"Waiting for microphone access",
+            "等待蓝牙麦克风成为默认输入":"Waiting for a Bluetooth mic as default input",
+            "播放中 · 已释放麦克风":"Playing · Microphone released",
+            "暂停保活":"Pause Keep-Alive",
+            "恢复自动保活":"Resume Keep-Alive",
+            "麦克风权限…":"Microphone Permissions…",
+            "退出 MicPilot":"Quit MicPilot"
+        ][key] ?? key
+    }
+    func show(_ raw:String,_ symbol:String){
+        rawStatus=(raw,symbol)
+        let text=localized(raw)
         info.title=text
         item.button?.toolTip="MicPilot · "+text
-        let icon = symbol=="music.note" && !text.contains("播放中") ? "mic.slash" : symbol
-        item.button?.image=NSImage(systemSymbolName:icon,accessibilityDescription:text)
+        let icon = symbol=="music.note" && !raw.contains("播放中") ? "mic.slash" : symbol
+        info.image=NSImage(systemSymbolName:icon,accessibilityDescription:text)
+        if item.button?.image == nil { item.button?.image=info.image }
     }
     @objc func toggle(_ sender:NSMenuItem){
-        paused.toggle(); sender.title=paused ? "恢复自动保活" : "暂停保活";tick()
+        paused.toggle(); sender.title=localized(paused ? "恢复自动保活" : "暂停保活");tick()
     }
     @objc func settings(){NSWorkspace.shared.open(URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)}
     @objc func quit(){NSApp.terminate(nil)}

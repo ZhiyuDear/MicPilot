@@ -1,6 +1,6 @@
 <p align="center"><img src="Assets/MicPilot.svg" width="144" alt="MicPilot"></p>
 
-# MicPilot 1.1
+# MicPilot 1.2.1
 
 **让蓝牙耳机随时准备好听写，播放音乐时自动释放麦克风。**
 
@@ -51,8 +51,9 @@ You can close Terminal after launch. The public build script does not add a logi
 
 ## 菜单栏指南 · Menu bar guide
 
-当前应用界面为中文。下表列出常见状态和操作。  
-The app currently displays Chinese menu labels. Use this guide to interpret them.
+MicPilot 自动跟随 macOS 首选语言。首选语言为中文时显示简体中文，其余情况显示英文。
+
+MicPilot follows the first preferred macOS language. It displays Simplified Chinese for Chinese and English for all other languages.
 
 | 菜单文字 · Label | 中文说明 | English |
 | --- | --- | --- |

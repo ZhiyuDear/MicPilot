@@ -11,3 +11,5 @@
 /Assets/*
 !/Assets/MicPilot.svg
 !/Assets/MicPilot.icns
+!/Assets/*.lproj/
+!/Assets/*.lproj/InfoPlist.strings
